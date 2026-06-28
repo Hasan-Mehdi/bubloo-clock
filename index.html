@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1024, height=600, initial-scale=1, user-scalable=no">
+  <title>Bubloo Clock</title>
+
+  <!-- PWA / standalone-launch hints -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bubloo">
+  <meta name="theme-color" content="#B87333">
+  <link rel="apple-touch-icon" href="/pics/bubloo-face.jpg">
+
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-light">
+
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="fish" viewBox="0 0 38 26">
+      <path d="M4,13 C4,6.5 10,1.5 18,1.5 C25,1.5 30,6.5 30,13 C30,19.5 25,24.5 18,24.5 C10,24.5 4,19.5 4,13 Z" fill="currentColor"/>
+      <path d="M28,13 L37,5.5 L33.5,13 L37,20.5 Z" fill="currentColor"/>
+      <circle cx="12" cy="10.5" r="3" fill="white" opacity="0.85"/>
+      <circle cx="12.8" cy="10" r="1.4" fill="#3D2C22" opacity="0.5"/>
+    </symbol>
+    <symbol id="fish-outline" viewBox="0 0 38 26">
+      <path d="M4,13 C4,6.5 10,1.5 18,1.5 C25,1.5 30,6.5 30,13 C30,19.5 25,24.5 18,24.5 C10,24.5 4,19.5 4,13 Z" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M28,13 L37,5.5 L33.5,13 L37,20.5 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="12" cy="10.5" r="2" fill="currentColor" opacity="0.4"/>
+    </symbol>
+  </svg>
+
+  <!-- MAIN CLOCK SCREEN -->
+  <div id="screen-main" class="screen active">
+    <div class="clock-container" id="clock-container">
+
+      <!-- Photo background -->
+      <div class="photo-bg" id="photo-bg">
+        <div class="photo-bg-img" id="main-photo" style="background-image:url('/pics/bubloo-face.jpg')"></div>
+        <div class="photo-bg-overlay"></div>
+      </div>
+
+      <!-- 24-hour day timeline as a perimeter ring around the rounded rectangle -->
+      <svg class="clock-perimeter" viewBox="0 0 480 440" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <filter id="feed-glow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="time-glow">
+            <feGaussianBlur stdDeviation="8" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="now-glow">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <pattern id="now-photo" patternUnits="objectBoundingBox" width="1" height="1">
+            <image href="icons/bubloo-192.png" x="0" y="0" width="56" height="56" preserveAspectRatio="xMidYMid slice"/>
+          </pattern>
+          <pattern id="stripe-pattern" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(45)">
+            <rect width="7" height="12" class="stripe-dark"/>
+            <rect x="7" width="5" height="12" class="stripe-light"/>
+          </pattern>
+        </defs>
+        <!-- Outer ring background track -->
+        <path id="perimeter-outer"
+              d="M 240,-16 L 444,-16 A 52,52 0 0 1 496,36 L 496,404 A 52,52 0 0 1 444,456 L 36,456 A 52,52 0 0 1 -16,404 L -16,36 A 52,52 0 0 1 36,-16 L 240,-16"
+              fill="none"
+              stroke="rgba(255,255,255,0.12)"
+              stroke-width="12"/>
+        <!-- Day progress arc on outer ring -->
+        <path id="perimeter-progress"
+              d="M 240,-16 L 444,-16 A 52,52 0 0 1 496,36 L 496,404 A 52,52 0 0 1 444,456 L 36,456 A 52,52 0 0 1 -16,404 L -16,36 A 52,52 0 0 1 36,-16 L 240,-16"
+              fill="none"
+              class="perimeter-progress"/>
+        <!-- Inner path (tick/label positioning + subtle photo border) -->
+        <path id="perimeter-path"
+              d="M 240,0 L 444,0 A 36,36 0 0 1 480,36 L 480,404 A 36,36 0 0 1 444,440 L 36,440 A 36,36 0 0 1 0,404 L 0,36 A 36,36 0 0 1 36,0 L 240,0"
+              fill="none"
+              stroke="rgba(255,255,255,0.15)"
+              stroke-width="2"/>
+        <g id="perimeter-ticks"></g>
+        <g id="perimeter-labels"></g>
+        <g id="perimeter-feed-markers"></g>
+        <circle id="now-dot" cx="0" cy="0" r="28" class="now-dot" fill="url(#now-photo)"/>
+        <circle id="now-dot-border" cx="0" cy="0" r="28" class="now-dot-border"/>
+      </svg>
+
+      <!-- Hidden helpers updated by Clock.updateDigital -->
+      <div id="clock-date" style="display:none">Loading...</div>
+      <div id="digital-clock" style="display:none">
+        <div id="clock-time" class="clock-time">00:00</div>
+      </div>
+
+      <button id="btn-settings" class="settings-gear" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+      </button>
+
+      <button id="btn-birdcam" class="birdcam-btn" aria-label="Bird Cam">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7h3l2-2h8l2 2h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>
+
+    </div>
+
+    <div class="info-panel">
+      <div id="cat-name-display" class="cat-name">BUBLOO</div>
+
+      <div id="countdown-section">
+        <div class="countdown-card">
+          <div id="countdown-label" class="countdown-label">UNTIL NEXT FEED</div>
+          <div id="countdown-time" class="countdown-time">--:--</div>
+        </div>
+      </div>
+
+      <button id="btn-fed-early" class="btn-fed-early hidden">Fed Early</button>
+
+      <div id="schedule-chips" class="schedule-chips"></div>
+    </div>
+  </div>
+
+  <!-- BIRD CAM OVERLAY -->
+  <div id="birdcam-overlay" class="overlay birdcam-overlay hidden">
+    <video id="birdcam-video" class="birdcam-video" playsinline muted autoplay></video>
+    <div id="birdcam-status" class="birdcam-status">Connecting...</div>
+    <div class="birdcam-controls">
+      <div class="birdcam-stream-toggle">
+        <button class="birdcam-stream-btn" data-stream="main">HD</button>
+        <button class="birdcam-stream-btn active" data-stream="sub">SD</button>
+      </div>
+      <button id="btn-birdcam-audio" class="birdcam-icon-btn" aria-label="Toggle audio">
+        <svg class="audio-on" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg class="audio-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="23" y1="9" x2="17" y2="15"/>
+          <line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+      <button id="btn-birdcam-retry" class="birdcam-icon-btn" aria-label="Retry">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </button>
+      <button id="btn-birdcam-close" class="birdcam-icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ALARM OVERLAY -->
+  <div id="alarm-overlay" class="overlay hidden">
+    <div class="alarm-content">
+      <div class="alarm-glow"></div>
+      <div class="alarm-photo">
+        <img src="/pics/bubloo-face.jpg" alt="Bubloo" class="alarm-photo-img"/>
+      </div>
+      <div id="alarm-time" class="alarm-time">--:--</div>
+      <div id="alarm-detail" class="alarm-detail">Bubloo is hungry</div>
+      <div class="alarm-buttons">
+        <button id="btn-dismiss" class="btn btn-accent">Fed!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS SCREEN -->
+  <div id="screen-settings" class="screen">
+    <div class="settings-container">
+      <div class="settings-header">
+        <button id="btn-settings-back" class="btn-icon-round" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <h1 class="settings-title">Settings</h1>
+        <svg class="settings-deco" width="30" height="20" viewBox="0 0 38 26"><use href="#fish"/></svg>
+      </div>
+      <div class="settings-scroll">
+        <div class="settings-columns">
+          <div class="settings-left">
+            <div class="setting-group">
+              <label class="setting-label" for="setting-cat-name">Cat's Name</label>
+              <input type="text" id="setting-cat-name" class="setting-input" value="Bubloo" maxlength="20">
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Feedings Per Day</label>
+              <div class="stepper">
+                <button class="btn-step" id="btn-feed-count-minus">&minus;</button>
+                <span id="setting-feed-count" class="stepper-val">3</span>
+                <button class="btn-step" id="btn-feed-count-plus">+</button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Feeding Times</label>
+              <div id="feeding-times-list" class="feeding-times-list"></div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Away Mode</label>
+              <div class="setting-row"><span>Pause schedule &amp; silence alarms</span><label class="toggle"><input type="checkbox" id="setting-away-mode"><span class="toggle-slider"></span></label></div>
+            </div>
+          </div>
+          <div class="settings-right">
+            <div class="setting-group">
+              <label class="setting-label">Alarm</label>
+              <div class="setting-row"><span>Sound enabled</span><label class="toggle"><input type="checkbox" id="setting-alarm-enabled" checked><span class="toggle-slider"></span></label></div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Theme</label>
+              <div class="theme-picker">
+                <button class="theme-btn" data-theme="light">Light</button>
+                <button class="theme-btn" data-theme="auto">Auto</button>
+                <button class="theme-btn" data-theme="dark">Dark</button>
+              </div>
+              <div class="setting-row" id="night-times-row">
+                <label>Start <input type="time" id="setting-night-start" class="setting-time" value="22:00"></label>
+                <label>End <input type="time" id="setting-night-end" class="setting-time" value="06:00"></label>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Cat Photo Slideshow</label>
+              <div class="stepper" style="margin-bottom:12px">
+                <button class="btn-step" id="btn-slide-minus">&minus;</button>
+                <span id="setting-slideshow-interval" class="stepper-val">10</span>
+                <span class="stepper-unit">sec</span>
+                <button class="btn-step" id="btn-slide-plus">+</button>
+              </div>
+              <button id="btn-start-slideshow" class="btn btn-soft" style="width:100%">Start Slideshow</button>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label" for="setting-photo-dir">Photo Directory</label>
+              <input type="text" id="setting-photo-dir" class="setting-input" value="/home/pi/cat-photos">
+            </div>
+            <div class="setting-group">
+              <button id="btn-preview-alarm" class="btn btn-soft" style="width:100%">Preview Alarm</button>
+            </div>
+            <div class="setting-group setting-danger">
+              <button id="btn-reset-all" class="btn btn-danger-outline">Reset All Settings</button>
+            </div>
+            <div class="settings-credit">Created by Hasan Mehdi</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDESHOW SCREEN -->
+  <div id="screen-slideshow" class="screen">
+    <div class="slideshow-container">
+      <div id="slideshow-image" class="slideshow-image"></div>
+      <div class="slideshow-meta">
+        <div id="slideshow-clock" class="slideshow-clock">00:00</div>
+        <div id="slideshow-counter" class="slideshow-counter"></div>
+      </div>
+      <div id="slideshow-empty" class="slideshow-empty">
+        <svg width="60" height="40" viewBox="0 0 38 26" fill="currentColor" style="opacity:0.3"><use href="#fish"/></svg>
+        <div class="empty-text">No photos found</div>
+        <div class="empty-hint">Add images to your photo directory</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/libs/mpegts.min.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/alarm.js"></script>
+  <script src="js/clock.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/slideshow.js"></script>
+  <script src="js/birdcam.js"></script>
+  <script src="js/app.js"></script>
+
+  <script>
+    // Register service worker for PWA install + offline kiosk operation
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => {
+          console.warn('SW registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

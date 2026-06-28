@@ -1,0 +1,18 @@
+# Camera credentials — never commit. Copy cam_config.example.json instead.
+cam_config.json
+
+# Personal cat photos and the alarm sound (not part of the public repo)
+pics/
+audio/
+
+# Design mockups / reference renders
+bubloo_clock_design_1.png
+*_design_*.png
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
